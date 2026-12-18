@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { getPublicBaseUrl } from "@/lib/public-url";
 import { Settings } from "@/services/settings.service";
 
@@ -14,7 +14,7 @@ async function notificationsAllowed(event: "upload" | "download" | "recipient"):
 }
 
 declare global {
-  var _mailerTransport: nodemailer.Transporter | undefined;
+  var _mailerTransport: Transporter | undefined;
 }
 
 export const transporter = nodemailer.createTransport({
