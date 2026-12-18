@@ -105,4 +105,4 @@ jobs:
               echo "Waiting for web container to be healthy..."
               sleep 5
             done
-            docker-compose exec -T web npx prisma migrate deploy
+            docker compose exec -T web npx prisma migrate deploy
