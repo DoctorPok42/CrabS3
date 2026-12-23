@@ -78,6 +78,14 @@ npm run dev               # http://localhost:3000
 ```
 
 You still need a reachable Postgres instance and an S3 endpoint.
+
+Tests run against a disposable Postgres (Docker), never your dev database:
+
+```bash
+npm run test:db           # starts it on port 55432 and applies the migrations
+npm test
+docker stop crabs3-test-db
+```
 </details>
 
 ## Configuration

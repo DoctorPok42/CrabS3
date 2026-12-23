@@ -7,7 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "test:db": "docker run -d --rm --name crabs3-test-db -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=crabs3_test -p 55432:5432 postgres:17-alpine && until docker exec crabs3-test-db pg_isready -h 127.0.0.1 -U test >/dev/null 2>&1; do sleep 1; done && DATABASE_URL=postgresql://test:test@localhost:55432/crabs3_test prisma migrate deploy"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1029.0",
@@ -46,6 +48,7 @@
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.11",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

@@ -3,10 +3,15 @@ import prisma from "./prisma";
 
 export const createTokenService = async (id: number, name: string, maxDuration?: number, tokenOnly: boolean = false) => {
   try {
+    const { token_version } = await prisma.services.findUniqueOrThrow({
+      where: { id },
+      select: { token_version: true },
+    });
     const token = jsonwebtoken.sign(
       {
         id: id,
         name: name,
+        v: token_version,
       },
       process.env["JWT_SECRET"] as string,
       {
@@ -60,7 +65,16 @@ export const checkTokenService = async (token: string) => {
       {
         audience: "service",
       }
-    ) as { id: string; name: string };
+    ) as { id: string; name: string; v?: number };
+
+    const service = await prisma.services.findUnique({
+      where: { id: Number(decoded.id) },
+      select: { token_version: true, status: true },
+    });
+    // Tokens issued before versioning carry no v: they count as version 0 until the first renewal.
+    if (!service || service.status !== "ACTIVE" || (decoded.v ?? 0) !== service.token_version) {
+      return null;
+    }
     return decoded;
   } catch (error) {
     console.error(error);

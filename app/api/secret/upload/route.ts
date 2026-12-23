@@ -38,11 +38,11 @@ export async function POST(request: Request) {
       return new Response(JSON.stringify({ error: passwordCheck.error }), { status: passwordCheck.status ?? 400 })
     }
 
-    const viewsCap = await Settings.secretMaxViews()
-    const requestedViews = Number.parseInt(String(maxViews ?? viewsCap))
-    const effectiveMaxViews = Number.isFinite(requestedViews)
-      ? Math.min(Math.max(requestedViews, 1), viewsCap)
-      : viewsCap
+    const viewsCap = await Settings.secretMaxViews() // 0 = unlimited
+    const requestedViews = Number.parseInt(String(maxViews ?? (viewsCap || 1)))
+    const views = Number.isFinite(requestedViews) ? Math.max(requestedViews, 1) : (viewsCap || 1)
+    // max_views is an INT4 column.
+    const effectiveMaxViews = Math.min(views, viewsCap > 0 ? viewsCap : 2147483647)
 
     const id = crypto.randomUUID()
 

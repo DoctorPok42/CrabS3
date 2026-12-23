@@ -8,6 +8,7 @@ import { LogAction, LogLevel } from "@/types/log.types";
 import { signUploadToken } from "@/lib/upload-token";
 import { getChunkSize } from "@/lib/chunk-size";
 import { checkUploadPolicy } from "@/lib/upload-policy";
+import { claimFolder } from "@/lib/folder";
 
 export async function POST(request: Request) {
   try {
@@ -50,16 +51,9 @@ export async function POST(request: Request) {
       return Response.json({ error: policy.error }, { status: policy.status ?? 400 });
     }
 
-    await prisma.folders.upsert({
-      where: { id: folderId },
-      update: {},
-      create: { id: folderId, name: "" },
-    }).catch((error) => {
-      if (error.code === "P2002") {
-        return;
-      }
-      throw error;
-    });
+    if (!(await claimFolder(folderId, session.user.id))) {
+      return Response.json({ error: "Folder not found or unauthorized" }, { status: 403 });
+    }
 
     const [user, userFiles] = await Promise.all([
       prisma.users.findUnique({

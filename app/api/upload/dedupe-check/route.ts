@@ -7,6 +7,7 @@ import { LogAction, LogLevel } from "@/types/log.types";
 import { resolveStorageKey } from "@/lib/storage-key";
 import { checkUploadPolicy, resolveUploadDefaults } from "@/lib/upload-policy";
 import { Settings } from "@/services/settings.service";
+import { claimFolder } from "@/lib/folder";
 
 interface DedupeMetadata {
   filename: string;
@@ -111,11 +112,9 @@ export async function POST(request: Request) {
       );
     }
 
-    await prisma.folders.upsert({
-      where: { id: folderId },
-      update: { name: folderName || "" },
-      create: { id: folderId, name: folderName || "" },
-    });
+    if (!(await claimFolder(folderId, session.user.id, folderName || ""))) {
+      return Response.json({ error: "Folder not found or unauthorized" }, { status: 403 });
+    }
 
     const fileId = randomUUID();
     const defaults = await resolveUploadDefaults(metadata);

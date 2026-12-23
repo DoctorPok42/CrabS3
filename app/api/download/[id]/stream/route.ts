@@ -63,7 +63,7 @@ export async function GET(
     // Multiple files as ZIP
     if (allFiles) {
       try {
-        const files = await prisma.files.findMany({
+        const folderFiles = await prisma.files.findMany({
           where: { folder_id: folderId },
           select: {
             id: true,
@@ -81,27 +81,20 @@ export async function GET(
           },
         });
 
-        if (files.length === 0) {
+        if (folderFiles.length === 0) {
           return Response.json({ error: "No files found" }, { status: 404 });
         }
 
-        const hasPassword = files.some(f => f.password_hash);
-        if (hasPassword) {
-          if (!password) {
-            return Response.json({ error: "Unauthorized" }, { status: 401 });
+        // Each protected file needs its own password: one known password must not unlock the others.
+        const files = [];
+        for (const file of folderFiles) {
+          if (!file.password_hash || (password && await bcrypt.compare(password, file.password_hash))) {
+            files.push(file);
           }
+        }
 
-          let isPasswordValid = false;
-          for (const file of files) {
-            if (file.password_hash) {
-              isPasswordValid = await bcrypt.compare(password, file.password_hash);
-              if (isPasswordValid) break;
-            }
-          }
-
-          if (!isPasswordValid) {
-            return Response.json({ error: "Unauthorized" }, { status: 401 });
-          }
+        if (files.length < folderFiles.length && !files.some(f => f.password_hash)) {
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         const passThrough = new PassThrough();
