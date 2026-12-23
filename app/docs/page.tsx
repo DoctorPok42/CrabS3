@@ -79,10 +79,10 @@ const sections: { id: string; title: string; intro: React.ReactNode; endpoints: 
       { method: "POST", path: "/api/services/join", desc: "Path 2 — redeem an invite code for a bearer token, no account needed" },
       { method: "GET", path: "/api/services/:uuid", desc: "Public info about a service — name, image, status" },
       { method: "GET", path: "/api/services/list", desc: "List every service with usage counts (admin)" },
-      { method: "PUT", path: "/api/services/update", desc: "Change a service's status or image (admin)" },
+      { method: "PUT", path: "/api/services/update", desc: "Change a service's status or image, or renew its token with regenerateToken: true — every older token stops working (admin)" },
       { method: "DELETE", path: "/api/services/delete/:id", desc: "Delete a service and its folder (admin)" },
-      { method: "POST", path: "/api/services/upload", desc: "Bearer token. Single presigned PUT URL — no multipart, no dedup." },
-      { method: "GET", path: "/api/services/download", desc: "Bearer token. A share link, or a presigned URL per file." },
+      { method: "POST", path: "/api/services/upload", desc: "Bearer token. Single presigned PUT URL bound to X-File-Size: the PUT must send exactly that many bytes. 401 once the token is renewed or the service is not active." },
+      { method: "GET", path: "/api/services/download", desc: "Bearer token. A share link, or a presigned URL per file. 401 once the token is renewed or the service is not active." },
     ],
   },
   {

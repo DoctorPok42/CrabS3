@@ -35,6 +35,9 @@ export async function POST(request: Request) {
     if (!filename || !fileSize) {
       return new Response("No file or filename provided", { status: 400 });
     }
+    if (!/^\d+$/.test(fileSize)) {
+      return new Response("Invalid X-File-Size", { status: 400 });
+    }
 
     const fileSizeBytes = BigInt(fileSize);
 
@@ -58,19 +61,35 @@ export async function POST(request: Request) {
       return new Response(policy.error, { status: policy.status ?? 400 });
     }
 
+    const service = await prisma.services.findUnique({
+      where: { id: Number.parseInt(verifiedToken.id) },
+      select: { quota: true, id: true },
+    });
+    if (!service) {
+      return new Response("Service not found", { status: 404 });
+    }
+
+    // A service may only write to a new folder or to one holding nothing but its own files.
+    const foreignFolder = await prisma.folders.findFirst({
+      where: {
+        id: folderId,
+        OR: [
+          { user_id: { not: null } },
+          { files: { some: { OR: [{ service_id: null }, { service_id: { not: service.id } }] } } },
+          { services: { some: { id: { not: service.id } } } }, // another service's main folder, even empty
+        ],
+      },
+      select: { id: true },
+    });
+    if (foreignFolder) {
+      return new Response("Folder not found or unauthorized", { status: 403 });
+    }
+
     await prisma.folders.upsert({
       where: { id: folderId },
       update: {},
       create: { id: folderId, name: folderName },
     });
-
-    const service = await prisma.services.findUnique({
-      where: { id: Number.parseInt(verifiedToken.id) },
-      select: { quota: true, id: true, status: true },
-    });
-    if (!service) {
-      return new Response("Service not found", { status: 404 });
-    }
 
     const serviceFiles = await prisma.files.aggregate({
       where: { service_id: Number.parseInt(verifiedToken.id) },
@@ -100,19 +119,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (service.status !== "ACTIVE") {
-      (async () => {
-        log({
-          level: LogLevel.WARN,
-          action: LogAction.SERVICE_UPLOAD,
-          message: `Service ${verifiedToken.id} attempted to upload while inactive.`,
-          userId: Number.parseInt(verifiedToken.id),
-          meta: { ip: getIp(request) }
-        });
-      })();
-      return new Response("Service is not active", { status: 403 });
-    }
-
     const fileId = randomUUID();
     const defaults = await resolveUploadDefaults({
       expireAfter: request.headers.get("X-Expire-After"),
@@ -125,6 +131,8 @@ export async function POST(request: Request) {
         Bucket: HOT_BUCKET,
         Key: `${folderId}/${fileId}`,
         StorageClass: "EXPRESS_ONEZONE",
+        // Signed into the URL: storage rejects a body of any other size, so the quota check above holds.
+        ContentLength: Number(fileSizeBytes),
       }), {
       expiresIn: 3600,
     }

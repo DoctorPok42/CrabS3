@@ -7,7 +7,8 @@ import { LogAction, LogLevel } from "@/types/log.types";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    if (!body?.code) {
+    // Reject non-strings: an object would become a Prisma filter (e.g. { startsWith: "1" }).
+    if (typeof body?.code !== "string" || !body.code) {
       return new Response(JSON.stringify({ error: "Missing code" }), {
         status: 400,
       });
@@ -65,14 +66,22 @@ export async function POST(request: Request) {
       });
     }
 
-    await prisma.invites.update({
+    // Conditional increment: two concurrent joins cannot both take the last use.
+    const consumed = await prisma.invites.updateMany({
       where: {
         id: findInvitation.id,
+        uses: { lt: findInvitation.max_uses },
+        expires_at: { gt: new Date() },
       },
       data: {
-        uses: findInvitation.uses + 1,
+        uses: { increment: 1 },
       },
     });
+    if (consumed.count === 0) {
+      return new Response(JSON.stringify({ error: "Invitation code has reached its maximum uses" }), {
+        status: 400,
+      });
+    }
 
     const token = await createTokenService(findInvitation.service_id, findInvitation.service.name, undefined, true);
     if (!token) {
@@ -98,9 +107,11 @@ export async function POST(request: Request) {
       JSON.stringify({
         token,
         service: {
-          ...findInvitation.service,
+          uuid: findInvitation.service.uuid,
+          name: findInvitation.service.name,
+          image: findInvitation.service.image,
+          status: findInvitation.service.status,
           quota: Number(findInvitation.service.quota),
-          id: Number(findInvitation.service.id),
         },
       }),
       {

@@ -122,6 +122,25 @@ const Services = () => {
     }
   }
 
+  const handleRegenerateToken = async (id: number) => {
+    try {
+      const response = await fetch("/api/services/update", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, regenerateToken: true }),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const { token } = await response.json()
+      setServices((prevServices) =>
+        prevServices.map((service) => (service.id === id ? { ...service, token } : service))
+      )
+      setToast({ message: "Token renewed: the old one no longer works", level: "success" })
+    } catch (error) {
+      console.error("Error renewing service token:", error)
+      setToast({ message: "Error renewing service token, try again later", level: "error" })
+    }
+  }
+
   const handleCreateInvitation = async (serviceId: number) => {
     try {
       const response = await fetch("/api/services/create/invite", {
@@ -215,13 +234,9 @@ const Services = () => {
           <div ref={invitationCodeRef} className="bg-card dark:bg-card-dark border border-cardBorder dark:border-cardBorder-dark p-6 rounded-lg shadow-lg w-96">
             <h2 className="text-xl font-semibold text-zinc-700 dark:text-zinc-300 mb-2">Invitation Code</h2>
             <p className="text-zinc-500 dark:text-zinc-400 mb-4">Share this invitation code with others to allow them to join your service.</p>
-            <div className="flex items-center justify-center gap-2">
-              {invitationCode.split("").map((char, index) => (
-                <div key={index + char} className="px-4.5 py-2.5 flex items-center justify-center bg-zinc-100 dark:bg-zinc-800 rounded-md border border-zinc-300 dark:border-zinc-700 text-xl font-bold text-zinc-700 dark:text-zinc-300">
-                  {char}
-                </div>
-              ))}
-            </div>
+            <code className="block select-all break-all text-center px-4 py-2.5 bg-zinc-100 dark:bg-zinc-800 rounded-md border border-zinc-300 dark:border-zinc-700 text-lg font-bold text-zinc-700 dark:text-zinc-300">
+              {invitationCode}
+            </code>
           </div>
         </div>
       )}
@@ -316,6 +331,20 @@ const Services = () => {
                     <Button
                       text={service.status.toLocaleLowerCase() === "active" ? "Deactivate Service" : "Activate Service"}
                       onClick={() => handleToggleServiceStatus(service.id, service.status)}
+                      variant="secondary"
+                    />
+
+                    <Button
+                      text="Renew Token"
+                      onClick={() => setConfirmPopup({
+                        title: "Renew Token",
+                        message: "The current token and every token issued from invitations will stop working immediately.",
+                        actions: [
+                          { label: "Cancel", onClick: () => setConfirmPopup(null), variant: "secondary" },
+                          { label: "Renew", onClick: () => { setConfirmPopup(null); handleRegenerateToken(service.id) }, variant: "danger" },
+                        ],
+                        onClose: () => setConfirmPopup(null),
+                      })}
                       variant="secondary"
                     />
 

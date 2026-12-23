@@ -21,12 +21,12 @@ export async function PATCH(
     return Response.json({ error: "Folder name is required" }, { status: 400 });
   }
 
-  const ownedFile = await prisma.files.findFirst({
-    where: { folder_id: folderId, user_id: session.user.id },
+  const ownedFolder = await prisma.folders.findFirst({
+    where: { id: folderId, user_id: session.user.id },
     select: { id: true },
   });
 
-  if (!ownedFile) {
+  if (!ownedFolder) {
     return Response.json({ error: "Folder not found or unauthorized" }, { status: 404 });
   }
 
@@ -64,7 +64,7 @@ export async function DELETE(
     const folder = await prisma.folders.findFirst({
       where: {
         id: folderId,
-        OR: [{ user_id: session.user.id }, { files: { some: { user_id: session.user.id } } }],
+        user_id: session.user.id,
       },
       select: { id: true },
     });

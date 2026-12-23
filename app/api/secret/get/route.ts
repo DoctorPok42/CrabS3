@@ -44,17 +44,18 @@ export async function POST(request: Request) {
       }
     }
 
-    const newCount = secret.view_count! + 1
-    if (newCount >= secret.max_views) {
-      await prisma.secrets.delete({
-        where: { id: secretId },
-      });
-    } else {
-      await prisma.secrets.update({
-        where: { id: secretId },
-        data: { view_count: newCount },
-      });
+    // Conditional increment: concurrent reads cannot exceed max_views.
+    const consumed = await prisma.secrets.updateMany({
+      where: { id: secretId, view_count: { lt: secret.max_views } },
+      data: { view_count: { increment: 1 } },
+    });
+    if (consumed.count === 0) {
+      return new Response(JSON.stringify({ error: 'Secret has been viewed too many times' }), { status: 410 });
     }
+
+    await prisma.secrets.deleteMany({
+      where: { id: secretId, view_count: { gte: secret.max_views } },
+    });
 
     return new Response(JSON.stringify({ content: secret.content }), { status: 200 });
   } catch (error) {

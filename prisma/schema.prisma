@@ -269,6 +269,7 @@ model services {
   invites    invites[]
   quota      BigInt    @default(10737418240) // 10 GB
   status     ServiceStatus @default(ACTIVE)
+  token_version Int    @default(0) // bumped on renewal: tokens carrying an older version are refused
   created_at DateTime? @default(now()) @db.Timestamp(6)
 }
 

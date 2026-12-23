@@ -123,10 +123,10 @@ export async function POST(request: Request) {
       return Response.json({ error: "Failed to complete upload" }, { status: 500 });
     }
 
-    await prisma.folders.upsert({
-      where: { id: folderId },
-      update: { name: folderName || "" },
-      create: { id: folderId, name: folderName || "" },
+    // The folder was claimed at start; only its owner may rename it.
+    await prisma.folders.updateMany({
+      where: { id: existingFile.folder_id ?? "", user_id: session.user.id },
+      data: { name: folderName || "" },
     })
 
     const defaults = await resolveUploadDefaults(metadata);
