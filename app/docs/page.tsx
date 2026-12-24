@@ -102,8 +102,9 @@ const sections: { id: string; title: string; intro: React.ReactNode; endpoints: 
     intro:
       "TOTP, self-service. Create returns a secret and an otpauth:// URI to render as a QR code; from then on, login must include the current code alongside the password.",
     endpoints: [
-      { method: "POST", path: "/api/2fa/create", desc: "Generate a secret and QR URI for the current account, enables 2FA immediately" },
-      { method: "GET", path: "/api/2fa/disable", desc: "Disable 2FA for the current account" },
+      { method: "POST", path: "/api/2fa/create", desc: "Generate a pending secret and QR URI for the current account" },
+      { method: "POST", path: "/api/2fa/verify", desc: "Enable 2FA with a first valid code: { token }" },
+      { method: "POST", path: "/api/2fa/disable", desc: "Disable 2FA for the current account: { password } or { token }" },
     ],
   },
   {
