@@ -134,7 +134,7 @@ export async function POST(request: Request) {
     await prisma.files.update({
       where: { id: fileId },
       data: {
-        max_downloads: defaults.maxDownloads || metadata.maxDownloads ? Number.parseInt(metadata.maxDownloads) : null,
+        max_downloads: defaults.maxDownloads,
         download_count: 0,
         expires_at: defaults.expiresAt,
         size: Number.parseInt(metadata.size),

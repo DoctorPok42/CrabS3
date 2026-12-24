@@ -14,7 +14,8 @@ export const generateTwoFactorSecret = (email: string) => {
 
 export const verifyTwoFactorToken = async (token: string, secret: string) => {
   try {
-    const result = await verify({ token, secret });
+    // ±30 s (one step either way), as most apps do, to absorb clock drift and typing time.
+    const result = await verify({ token, secret, epochTolerance: 30 });
     return result.valid;
   } catch (error) {
     console.error('Error verifying 2FA token:', error);

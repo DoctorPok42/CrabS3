@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { getSession } from "@/lib/auth";
+import { requireAdmin } from "@/lib/admin";
 import { getIp } from "@/lib/ip";
 import prisma from "@/lib/prisma";
 import { log } from "@/services/log.service";
@@ -7,12 +8,8 @@ import { LogAction, LogLevel } from "@/types/log.types";
 
 export async function POST(request: Request) {
   try {
-    const session = await getSession();
-    if (!session?.user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-      });
-    }
+    const { session, error } = await requireAdmin();
+    if (error) return error;
 
     const body = await request.json();
     if (!body?.serviceId) {

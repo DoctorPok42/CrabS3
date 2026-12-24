@@ -3,9 +3,13 @@ import { NextResponse } from "next/server"
 import { log } from "@/services/log.service"
 import { LogAction, LogLevel } from "@/types/log.types"
 import { getSession } from "@/lib/auth"
+import { requireAdmin } from "@/lib/admin"
 
 export async function GET() {
   try {
+    const { error } = await requireAdmin()
+    if (error) return error
+
     await log({
       level: LogLevel.DEBUG,
       action: LogAction.ADMIN_ACTION,

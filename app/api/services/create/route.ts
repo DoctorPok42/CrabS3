@@ -1,4 +1,4 @@
-import { getSession } from "@/lib/auth";
+import { requireAdmin } from "@/lib/admin";
 import { getIp } from "@/lib/ip";
 import prisma from "@/lib/prisma";
 import { createTokenService } from "@/lib/service";
@@ -9,10 +9,11 @@ import { randomUUID } from "node:crypto";
 
 export async function POST(request: Request) {
   try {
-    const session = await getSession();
+    const { session, error } = await requireAdmin();
+    if (error) return error;
     const body = await request.json();
-    if (!body?.name || !session?.user?.id) {
-      return new Response(JSON.stringify({ error: "Missing name or user ID" }), {
+    if (!body?.name) {
+      return new Response(JSON.stringify({ error: "Missing name" }), {
         status: 400,
       });
     }

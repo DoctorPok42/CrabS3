@@ -17,6 +17,7 @@ const Me = () => {
   const [isLoadingProfile, setIsLoadingProfile] = useState(false)
   const [profileMessage, setProfileMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
   const [twoFactorSecret, setTwoFactorSecret] = useState<{ secret: string, uri: string } | null>(null)
+  const [twoFactorCode, setTwoFactorCode] = useState<string>("")
   const [toast, setToast] = useState<ToastProps | null>(null)
   const [confirmPopup, setConfirmPopup] = useState<ConfirmDialogProps | null>(null)
   const [accessTokens, setAccessTokens] = useState<Array<{ id: number, name: string, scopes: string[], expires_at: string, token: string | null }>>([])
@@ -115,32 +116,49 @@ const Me = () => {
 
   const handleEnable2FA = async () => {
     if (user?.twoFactorEnabled) {
+      // The same field accepts the password or a current code; the server accepts either.
       const response = await fetch('/api/2fa/disable', {
-        method: 'GET',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: twoFactorCode, token: twoFactorCode }),
       });
 
       if (response.ok) {
         setUser(prev => prev ? { ...prev, twoFactorEnabled: false } : null);
         setTwoFactorSecret(null);
+        setTwoFactorCode("");
         setToast({ level: 'warning', message: 'Two-Factor Authentication has been disabled.' });
       } else {
-        setToast({ level: 'error', message: 'Error disabling 2FA' });
+        setToast({ level: 'error', message: 'Password or 2FA code is incorrect' });
       }
       return;
     }
 
-    const response = await fetch('/api/2fa/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: user?.email }),
-    });
+    const response = await fetch('/api/2fa/create', { method: 'POST' });
 
     if (response.ok) {
       const data = await response.json();
+      setTwoFactorCode("");
       setTwoFactorSecret(data);
-      setUser(prev => prev ? { ...prev, twoFactorEnabled: true } : null);
     } else {
       setToast({ level: 'error', message: 'Error enabling 2FA' })
+    }
+  }
+
+  const handleVerify2FA = async () => {
+    const response = await fetch('/api/2fa/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: twoFactorCode }),
+    });
+
+    if (response.ok) {
+      setUser(prev => prev ? { ...prev, twoFactorEnabled: true } : null);
+      setTwoFactorSecret(null);
+      setTwoFactorCode("");
+      setToast({ level: 'success', message: 'Two-Factor Authentication has been enabled!' });
+    } else {
+      setToast({ level: 'error', message: 'Invalid code, try again' });
     }
   }
 
@@ -232,14 +250,14 @@ const Me = () => {
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-xl font-semibold text-zinc-700 dark:text-zinc-300">Two-Factor Authentication</h2>
               <Button
-                onClick={() => { setTwoFactorSecret(null), setToast({ level: 'success', message: 'Two-Factor Authentication has been enabled!' }); }}
+                onClick={() => { setTwoFactorSecret(null); setTwoFactorCode(""); setToast({ level: 'warning', message: 'Two-Factor Authentication was not enabled.' }); }}
                 icon={faCircleXmark}
                 variant="ghost"
                 divClass="text-xl! p-0!"
               />
 
             </div>
-            <p className="text-zinc-500 dark:text-zinc-400 mb-4">Scan this QR code with your authenticator app to enable two-factor authentication for your account.</p>
+            <p className="text-zinc-500 dark:text-zinc-400 mb-4">Scan this QR code with your authenticator app, then enter the code it shows to enable two-factor authentication.</p>
             <div className="flex flex-col items-center justify-center gap-2">
               <Canvas
                 text={twoFactorSecret.uri}
@@ -255,6 +273,19 @@ const Me = () => {
               <p className="text-zinc-500 dark:text-zinc-400">
                 Secret: <span className="font-mono bg-zinc-100 dark:bg-zinc-700 rounded px-2 py-1">{twoFactorSecret.secret}</span>
               </p>
+              <Input
+                id="2fa-verify-code"
+                name="2fa-verify-code"
+                type="text"
+                label="Code from your app"
+                icon={faLock}
+                value={twoFactorCode}
+                onChange={(e) => setTwoFactorCode(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && twoFactorCode) handleVerify2FA(); }}
+                divClass="w-full"
+                autoFocus
+              />
+              <Button onClick={handleVerify2FA} text="Enable 2FA" variant="primary" disabled={!twoFactorCode} />
             </div>
           </div>
         </div>
@@ -328,9 +359,22 @@ const Me = () => {
               <h2 className="text-lg font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Two-Factor Authentication (2FA)</h2>
               <p className="text-[13px] text-zinc-500 dark:text-zinc-400">Enhance the security of your account by enabling two-factor authentication.</p>
 
+              {user?.twoFactorEnabled && (
+                <Input
+                  id="2fa-disable-confirm"
+                  name="2fa-disable-confirm"
+                  type="password"
+                  label="Password or current 2FA code"
+                  icon={faLock}
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value)}
+                  divClass="mt-3"
+                />
+              )}
               <div className="flex mt-3">
                 <Button
                   onClick={handleEnable2FA}
+                  disabled={user?.twoFactorEnabled && !twoFactorCode}
                   text={user?.twoFactorEnabled ? 'Disable 2FA' : 'Enable 2FA'}
                   variant={user?.twoFactorEnabled ? 'danger' : 'secondary'}
                 />
