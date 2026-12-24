@@ -5,7 +5,7 @@ import { LogAction, LogLevel } from "@/types/log.types";
 import { randomUUID } from "node:crypto";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { HOT_BUCKET, s3Hot } from "@/services/s3.service";
+import { HOT_BUCKET, HOT_STORAGE_CLASS, s3Hot } from "@/services/s3.service";
 import { getIp } from "@/lib/ip";
 import { checkUploadPolicy, resolveUploadDefaults } from "@/lib/upload-policy";
 
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
       new PutObjectCommand({
         Bucket: HOT_BUCKET,
         Key: `${folderId}/${fileId}`,
-        StorageClass: "EXPRESS_ONEZONE",
+        StorageClass: HOT_STORAGE_CLASS,
         // Signed into the URL: storage rejects a body of any other size, so the quota check above holds.
         ContentLength: Number(fileSizeBytes),
       }), {

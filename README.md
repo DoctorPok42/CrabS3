@@ -100,6 +100,7 @@ Everything is environment variables — put them in `.env`, or manage them in Do
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | your keys |
 | `S3_BUCKET_NAME` | `crabs3` |
 | `S3_REGION` | `us-east-1` |
+| `S3_STORAGE_CLASS` | `EXPRESS_ONEZONE` (default) — set `STANDARD` if your S3 refuses it (recent RustFS, MinIO, standard AWS buckets) |
 | `EXPIRED_FILE_POLICY` | `cold` (move) or `delete` |
 
 **App**
@@ -140,6 +141,8 @@ The hot → cold transition is a storage-class change your bucket's own lifecycl
 ## API
 
 Everything the UI does is available over HTTP. Public endpoints need no session; the rest use the session cookie, and admin endpoints additionally require an admin account.
+
+Scripting an upload or a secret with an access token? See [doc/api-cli.md](doc/api-cli.md).
 
 **Health** · `GET /api/health`
 

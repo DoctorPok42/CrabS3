@@ -10,6 +10,7 @@ vi.mock("@/services/s3.service", async () => {
   const { S3Client } = await import("@aws-sdk/client-s3");
   return {
     HOT_BUCKET: "hot",
+    HOT_STORAGE_CLASS: "STANDARD",
     s3Hot: new S3Client({ region: "us-east-1", endpoint: "http://s3.test", forcePathStyle: true, credentials: { accessKeyId: "a", secretAccessKey: "b" } }),
   };
 });

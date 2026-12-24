@@ -56,6 +56,7 @@ const envGroups = [
       { key: "S3_SECRET_ACCESS_KEY", desc: "Secret key for the hot bucket", example: "••••••••" },
       { key: "S3_BUCKET_NAME", desc: "Bucket serving live files", example: "crabs3-hot" },
       { key: "S3_REGION", desc: "Region string; any value for self-hosted S3", example: "us-east-1" },
+      { key: "S3_STORAGE_CLASS", desc: "Optional. Storage class of uploads; default EXPRESS_ONEZONE, use STANDARD if your S3 refuses it", example: "STANDARD" },
       { key: "EXPIRED_FILE_POLICY", desc: "Archive to cold, or delete outright", example: "cold | delete" },
     ],
   },
