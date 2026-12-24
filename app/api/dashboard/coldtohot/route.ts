@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { resolveStorageKey } from "@/lib/storage-key";
-import { HOT_BUCKET, s3Hot } from "@/services/s3.service";
+import { HOT_BUCKET, HOT_STORAGE_CLASS, s3Hot } from "@/services/s3.service";
 import { CopyObjectCommand } from "@aws-sdk/client-s3";
 
 export async function POST(request: Request) {
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         Bucket: HOT_BUCKET,
         CopySource: `/${HOT_BUCKET}/${encodeURIComponent(key)}`,
         Key: key,
-        StorageClass: "EXPRESS_ONEZONE",
+        StorageClass: HOT_STORAGE_CLASS,
         MetadataDirective: "REPLACE",
       }))
     }

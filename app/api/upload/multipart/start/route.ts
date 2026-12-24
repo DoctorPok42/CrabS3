@@ -1,4 +1,4 @@
-import { s3Hot, HOT_BUCKET } from "@/services/s3.service";
+import { s3Hot, HOT_BUCKET, HOT_STORAGE_CLASS } from "@/services/s3.service";
 import { AbortMultipartUploadCommand, CreateMultipartUploadCommand } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 import prisma from "@/lib/prisma";
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
         Bucket: HOT_BUCKET,
         Key: folderId + "/" + fileId,
         ContentType: contentType,
-        StorageClass: "EXPRESS_ONEZONE"
+        StorageClass: HOT_STORAGE_CLASS
       })
     );
 
