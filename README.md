@@ -142,7 +142,7 @@ The hot → cold transition is a storage-class change your bucket's own lifecycl
 
 Everything the UI does is available over HTTP. Public endpoints need no session; the rest use the session cookie, and admin endpoints additionally require an admin account.
 
-Scripting an upload or a secret with an access token? See [doc/api-cli.md](doc/api-cli.md).
+Scripting an upload or a secret with an access token? See [doc/api-cli.md](doc/api-cli.md), or use [crab](https://github.com/DoctorPok42/crab), the command-line client: `brew install doctorpok42/tap/crab`, then `crab login`, `crab send <file>` and `crab secret`.
 
 **Health** · `GET /api/health`
 

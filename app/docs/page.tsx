@@ -262,6 +262,15 @@ export default async function DocsPage() {
             ))}
           </dl>
 
+          <div className="px-5 py-4 border-l-[3px] border-primary-500 bg-uploadBg dark:bg-uploadBg-dark rounded-r-2xl mb-11">
+            <p className="m-0 text-sm text-zinc-600 dark:text-zinc-300">
+              <strong className="text-text dark:text-text-dark">Prefer the terminal?</strong>{" "}
+              <a href="https://github.com/DoctorPok42/crab" className="font-semibold text-primary-700 dark:text-primary-400 hover:underline">crab</a>{" "}
+              sends files and secrets from the command line with a WRITE access token:{" "}
+              <code className="font-mono text-[13px] font-bold">brew install doctorpok42/tap/crab</code>
+            </p>
+          </div>
+
           {/* Authentication */}
           <section id="auth" aria-labelledby="auth-h" className="mb-13 scroll-mt-24">
             <h2 id="auth-h" className="text-[26px] font-extrabold tracking-[-0.02em] m-0 mb-2.5">{getSection("auth").title}</h2>
