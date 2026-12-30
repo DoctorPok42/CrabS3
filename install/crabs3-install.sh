@@ -77,6 +77,7 @@ NEXT_PUBLIC_SITE_URL=http://${LOCAL_IP}:3000
 # this to true and update the two URLs above to https://.
 COOKIE_SECURE=false
 JWT_SECRET=$(openssl rand -hex 32)
+ENCRYPTION_KEY=$(openssl rand -hex 32)
 CRON_SECRET=$(openssl rand -hex 32)
 LOG_MIN_LEVEL=INFO
 EXPIRED_FILE_POLICY=cold

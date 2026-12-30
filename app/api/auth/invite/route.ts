@@ -5,6 +5,7 @@ import { log } from "@/services/log.service";
 import { LogAction } from "@/types/log.types";
 import { getIp } from "@/lib/ip";
 import { Settings } from "@/services/settings.service";
+import { hashToken } from "@/lib/crypto";
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -25,13 +26,14 @@ export async function POST(request: Request) {
   const invitationExpirationDays = await Settings.inviteExpiryHours() * 60 * 60 * 1000;
   const expiresAt = new Date(Date.now() + (invitationExpirationDays || 24 * 60 * 60 * 1000));
 
-  const invitation = await prisma.invitation.upsert({
+  const token = crypto.randomUUID();
+  await prisma.invitation.upsert({
     where: { email },
-    update: { token: crypto.randomUUID(), expires_at: expiresAt, usedAt: null },
-    create: { email, expires_at: expiresAt, invitedById: session.user.id },
+    update: { token: hashToken(token), expires_at: expiresAt, usedAt: null },
+    create: { email, token: hashToken(token), expires_at: expiresAt, invitedById: session.user.id },
   });
 
-  await sendInvitationEmail(email, invitation.token);
+  await sendInvitationEmail(email, token);
 
   await log({
     action: LogAction.ADMIN_ACTION,

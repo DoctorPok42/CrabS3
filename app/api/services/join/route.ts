@@ -1,4 +1,6 @@
-import { getIp } from "@/lib/ip";
+import { clientIp, getIp } from "@/lib/ip";
+import { hashToken } from "@/lib/crypto";
+import { countAttempt } from "@/lib/rate-limit";
 import prisma from "@/lib/prisma";
 import { createTokenService } from "@/lib/service";
 import { log } from "@/services/log.service";
@@ -14,9 +16,12 @@ export async function POST(request: Request) {
       });
     }
 
+    const attempt = await countAttempt(`join-ip:${clientIp(request)}`);
+    if (attempt.blocked) return attempt.blocked;
+
     const findInvitation = await prisma.invites.findFirst({
       where: {
-        code: body.code,
+        code: hashToken(body.code),
       },
       include: {
         service: true
@@ -27,13 +32,14 @@ export async function POST(request: Request) {
         status: 400,
       });
     }
+    await attempt.succeeded(); // A real code, even a used or expired one, is not a guess.
 
     if (findInvitation.expires_at && findInvitation.expires_at < new Date()) {
       (async () => {
         log({
           level: LogLevel.WARN,
           action: LogAction.SERVICE_INVITE_USED,
-          message: `Invitation code ${findInvitation.code} has expired for service ${findInvitation.service.name}`,
+          message: `Invitation code has expired for service ${findInvitation.service.name}`,
           meta: {
             serviceId: findInvitation.service.id,
             invitationId: findInvitation.id,
@@ -52,7 +58,7 @@ export async function POST(request: Request) {
         log({
           level: LogLevel.WARN,
           action: LogAction.SERVICE_INVITE_USED,
-          message: `Invitation code ${findInvitation.code} has reached its maximum uses for service ${findInvitation.service.name}`,
+          message: `Invitation code has reached its maximum uses for service ${findInvitation.service.name}`,
           meta: {
             serviceId: findInvitation.service.id,
             invitationId: findInvitation.id,
@@ -94,7 +100,7 @@ export async function POST(request: Request) {
       log({
         level: LogLevel.INFO,
         action: LogAction.SERVICE_INVITE_USED,
-        message: `Invitation code ${findInvitation.code} used for service ${findInvitation.service.name}`,
+        message: `Invitation code used for service ${findInvitation.service.name}`,
         meta: {
           serviceId: findInvitation.service.id,
           invitationId: findInvitation.id,

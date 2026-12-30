@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    `TRUNCATE "files", "folders", "multipart_uploads", "secrets", "invites", "services", "users", "logs" RESTART IDENTITY CASCADE`
+    `TRUNCATE "files", "folders", "multipart_uploads", "secrets", "invites", "services", "users", "logs", "rate_limits" RESTART IDENTITY CASCADE`
   );
 }
 

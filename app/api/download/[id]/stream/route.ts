@@ -2,6 +2,7 @@ import { s3Hot, HOT_BUCKET } from "@/services/s3.service";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcrypt";
+import { countAttempt, linkLimits } from "@/lib/rate-limit";
 import { sendDownloadNotificationEmail } from "@/services/mail.service";
 import { ZipDeflate, Zip } from "fflate";
 import { PassThrough, Readable } from "node:stream";
@@ -85,6 +86,9 @@ export async function GET(
           return Response.json({ error: "No files found" }, { status: 404 });
         }
 
+        const attempt = password && folderFiles.some(f => f.password_hash) ? await countAttempt(...linkLimits(`folder:${folderId}`, request)) : null;
+        if (attempt?.blocked) return attempt.blocked;
+
         // Each protected file needs its own password: one known password must not unlock the others.
         const files = [];
         for (const file of folderFiles) {
@@ -96,6 +100,7 @@ export async function GET(
         if (files.length < folderFiles.length && !files.some(f => f.password_hash)) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
+        await attempt?.succeeded(); // Past the check above, the password opened at least one file.
 
         const passThrough = new PassThrough();
         const webStream = Readable.toWeb(passThrough) as ReadableStream<Uint8Array>;
@@ -300,11 +305,14 @@ export async function GET(
         if (!password) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
+        const attempt = await countAttempt(...linkLimits(`file:${fileId}`, request));
+        if (attempt.blocked) return attempt.blocked;
 
         const isPasswordValid = await bcrypt.compare(password, file.password_hash);
         if (!isPasswordValid) {
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
+        await attempt.succeeded();
       }
 
       if (file.infected) {

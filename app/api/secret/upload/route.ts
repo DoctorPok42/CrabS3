@@ -1,6 +1,7 @@
 import { getSession } from "@/lib/auth"
 import prisma from "@/lib/prisma"
 import bcrypt from "bcrypt"
+import { encrypt } from "@/lib/crypto"
 import { log } from "@/services/log.service"
 import { LogAction, LogLevel } from "@/types/log.types"
 import { getIp } from "@/lib/ip"
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     const secret = await prisma.secrets.create({
       data: {
         id,
-        content,
+        content: encrypt(content),
         expires_at: new Date(expiresAt),
         created_at: new Date(),
         max_views: effectiveMaxViews,

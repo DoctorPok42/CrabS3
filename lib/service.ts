@@ -1,5 +1,6 @@
 import jsonwebtoken from "jsonwebtoken";
 import prisma from "./prisma";
+import { hashToken } from "./crypto";
 
 export const createTokenService = async (id: number, name: string, maxDuration?: number, tokenOnly: boolean = false) => {
   try {
@@ -30,7 +31,7 @@ export const createTokenService = async (id: number, name: string, maxDuration?:
         id,
       },
       data: {
-        token,
+        token: hashToken(token),
       },
       include: {
         files: true,
@@ -42,7 +43,7 @@ export const createTokenService = async (id: number, name: string, maxDuration?:
       id: response.id,
       uuid: response.uuid,
       name: response.name,
-      token: response.token,
+      token,
       created_at: response.created_at,
       quota: response.quota,
       files: response.files,

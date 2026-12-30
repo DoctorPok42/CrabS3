@@ -185,6 +185,7 @@ export async function cleanupIncompleteUploads() {
 export async function cleanOldSessions() {
   const cutoff = new Date(Date.now() - (await Settings.sessionDurationHours()) * 60 * 60 * 1000);
   await prisma.session.deleteMany({ where: { expires_at: { lt: cutoff } } });
+  await prisma.rate_limits.deleteMany({ where: { reset_at: { lt: new Date() } } });
 }
 
 export async function reapStaleMultipartUploads() {

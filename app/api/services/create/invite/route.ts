@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { requireAdmin } from "@/lib/admin";
 import { getIp } from "@/lib/ip";
 import prisma from "@/lib/prisma";
+import { hashToken } from "@/lib/crypto";
 import { log } from "@/services/log.service";
 import { LogAction, LogLevel } from "@/types/log.types";
 
@@ -27,13 +28,14 @@ export async function POST(request: Request) {
       });
     }
 
+    const code = randomBytes(16).toString("base64url"); // 128 bits
     const invitation = await prisma.invites.create({
       data: {
         service_id: service.id,
         max_uses: 1,
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Expires in 7 days
         created_at: new Date(),
-        code: randomBytes(16).toString("base64url"), // 128 bits
+        code: hashToken(code),
         uses: 0,
       },
     });
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
       log({
         level: LogLevel.INFO,
         action: LogAction.SERVICE_INVITE_CREATED,
-        message: `Invitation code ${invitation.code} created for service ${service.name}`,
+        message: `Invitation code created for service ${service.name}`,
         userId: session.user.id,
         meta: {
           serviceId: service.id,
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
       });
     })();
 
-    return new Response(JSON.stringify({ invitationCode: invitation.code }), {
+    return new Response(JSON.stringify({ invitationCode: code }), {
       status: 201,
     });
   } catch (error) {

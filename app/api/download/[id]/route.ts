@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { log } from "@/services/log.service";
 import { LogAction, LogLevel } from "@/types/log.types";
 import bcrypt from "bcrypt";
+import { countAttempt, linkLimits } from "@/lib/rate-limit";
 import { deleteStorageObjectIfUnreferenced } from "@/lib/storage-key";
 
 export async function POST(
@@ -79,11 +80,14 @@ export async function POST(
           if (!password) {
             return Response.json({ error: "Unauthorized" }, { status: 401 });
           }
+          const attempt = await countAttempt(...linkLimits(`file:${fileId}`, request));
+          if (attempt.blocked) return attempt.blocked;
 
           const isPasswordValid = await bcrypt.compare(password, file.password_hash);
           if (!isPasswordValid) {
             return Response.json({ error: "Unauthorized" }, { status: 401 });
           }
+          await attempt.succeeded();
         }
       } else {
         const files = await prisma.files.findMany({
@@ -103,10 +107,13 @@ export async function POST(
         if (hasPasswordProtected) {
           const firstProtectedFile = files.find(f => f.password_hash) as { password_hash: string };
           if (firstProtectedFile) {
+            const attempt = await countAttempt(...linkLimits(`folder:${folderId}`, request));
+            if (attempt.blocked) return attempt.blocked;
             const isPasswordValid = await bcrypt.compare(password, firstProtectedFile.password_hash);
             if (!isPasswordValid) {
               return Response.json({ error: "Unauthorized" }, { status: 401 });
             }
+            await attempt.succeeded();
           }
         }
 
