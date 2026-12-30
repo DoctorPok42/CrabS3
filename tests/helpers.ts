@@ -1,9 +1,19 @@
 import prisma from "@/lib/prisma";
 
 export async function resetDb() {
-  await prisma.$executeRawUnsafe(
-    `TRUNCATE "files", "folders", "multipart_uploads", "secrets", "invites", "services", "users", "logs", "rate_limits" RESTART IDENTITY CASCADE`
-  );
+  // Background writes from routes can deadlock the TRUNCATE: retry.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await prisma.$executeRawUnsafe(
+        `TRUNCATE "files", "folders", "multipart_uploads", "secrets", "invites", "services", "users", "logs", "rate_limits" RESTART IDENTITY CASCADE`
+      );
+      return;
+    } catch (error) {
+      const deadlock = String(error).includes("40P01");
+      if (!deadlock || attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+    }
+  }
 }
 
 export async function createUser(email: string) {
