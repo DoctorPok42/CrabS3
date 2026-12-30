@@ -7,7 +7,44 @@ on:
     branches: [main]
 
 jobs:
+  # GitHub-hosted, not self-hosted: a pull request must not run its code on the home machine.
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: crabs3_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:55432/crabs3_test
+      TEST_DATABASE_URL: postgresql://test:test@localhost:55432/crabs3_test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npx eslint
+      - run: npx tsc --noEmit
+      - run: npm test
+
   build:
+    needs: test
     runs-on: self-hosted
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     strategy:
@@ -38,6 +75,7 @@ jobs:
           platforms: linux/amd64
 
   build_pr:
+    needs: test
     runs-on: self-hosted
     if: github.event_name == 'pull_request'
     strategy:
