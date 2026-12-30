@@ -11,6 +11,7 @@ vi.mock("@/services/mail.service", () => ({ sendNotificationEmail: vi.fn(async (
 vi.mock("@/lib/webhook", () => ({ sendAllActiveCommunications: vi.fn(async () => undefined) }));
 vi.mock("@/services/s3.service", () => ({
   HOT_BUCKET: "hot",
+  HOT_STORAGE_CLASS: "STANDARD",
   s3Hot: {
     send: vi.fn(async (cmd: { constructor: { name: string } }) => {
       switch (cmd.constructor.name) {
