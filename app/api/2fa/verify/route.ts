@@ -1,6 +1,7 @@
 import { verifyTwoFactorToken } from "@/lib/2fa";
 import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { countAttempt } from "@/lib/rate-limit";
 
 // Enables 2FA only after the user proves the authenticator app holds the pending secret.
 export async function POST(request: Request) {
@@ -25,9 +26,12 @@ export async function POST(request: Request) {
     if (!user?.twoFactorSecret) {
       return new Response(JSON.stringify({ error: "No pending 2FA setup" }), { status: 400 });
     }
+    const attempt = await countAttempt(`2fa:${session.user.id}`);
+    if (attempt.blocked) return attempt.blocked;
     if (!(await verifyTwoFactorToken(token, user.twoFactorSecret))) {
       return new Response(JSON.stringify({ error: "Invalid code" }), { status: 400 });
     }
+    await attempt.succeeded();
 
     await prisma.users.update({
       where: { id: session.user.id },

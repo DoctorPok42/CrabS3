@@ -138,7 +138,7 @@ model webhooks_logs {
 
 model secrets {
   id             String    @id
-  content        String
+  content        String    // AES-256-GCM (lib/crypto.ts)
   created_at     DateTime? @default(now()) @db.Timestamp(6)
   expires_at     DateTime? @db.Timestamp(6)
   max_views      Int
@@ -172,7 +172,7 @@ model upload_tokens {
 model invitation {
   id          String    @id @default(uuid())
   email       String    @unique
-  token       String    @unique @default(uuid())
+  token       String    @unique // SHA-256 of the token e-mailed (lib/crypto.ts)
   expires_at   DateTime @db.Timestamp(6)
   usedAt      DateTime?
   created_at   DateTime  @default(now())
@@ -183,12 +183,19 @@ model invitation {
 model session {
   id        String   @id @default(uuid())
   userId    Int
-  token     String   @unique @default(uuid())
+  token     String   @unique // SHA-256 of the cookie value (lib/crypto.ts)
   expires_at DateTime @default(dbgenerated("(now() + interval '1 hour')")) @db.Timestamp(6)
   created_at DateTime @default(now())
   user      users    @relation(fields: [userId], references: [id], onDelete: Cascade)
   email     String
   isAdmin   Boolean  @default(false)
+}
+
+// Attempt counters for passwords, codes and invitations (lib/rate-limit.ts).
+model rate_limits {
+  key      String   @id
+  count    Int
+  reset_at DateTime @db.Timestamptz(6)
 }
 
 model communication {
@@ -260,7 +267,7 @@ model services {
   id         Int       @id @default(autoincrement())
   uuid       String    @default(uuid()) @unique
   name       String    @unique
-  token      String    @unique
+  token      String    @unique // SHA-256 of the last token issued
   folder_id  String?
   folder     folders?  @relation(fields: [folder_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   image      String?
@@ -275,7 +282,7 @@ model services {
 
 model invites {
   id          Int       @id @default(autoincrement())
-  code        String    @unique
+  code        String    @unique // SHA-256 of the code given out
   service_id   Int
   service     services  @relation(fields: [service_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   expires_at   DateTime @db.Timestamp(6)
@@ -294,7 +301,7 @@ enum AccessTokenScope {
 model user_access_tokens {
   id         Int       @id @default(autoincrement())
   name       String
-  token      String    @unique
+  token      String    @unique // SHA-256 of the token given out
   scopes     AccessTokenScope[]
   expires_at DateTime  @db.Timestamp(6)
   created_at DateTime? @default(now()) @db.Timestamp(6)
@@ -320,7 +327,7 @@ model users {
   communications    communication[]
   logs              logs[]
   twoFactorEnabled  Boolean     @default(false)
-  twoFactorSecret   String?
+  twoFactorSecret   String? // AES-256-GCM (lib/crypto.ts)
   folders           folders[]
   tokens            user_access_tokens[]
   settings          settings[]

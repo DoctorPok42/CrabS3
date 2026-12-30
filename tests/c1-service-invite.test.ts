@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "@/lib/prisma";
+import { hashToken } from "@/lib/crypto";
 import { createUser, jsonRequest, resetDb, sessionFor } from "./helpers";
 
 const getSession = vi.fn();
@@ -11,7 +12,7 @@ const { POST: createInvite } = await import("@/app/api/services/create/invite/ro
 async function serviceWithInvite(maxUses = 1) {
   const service = await prisma.services.create({ data: { name: "svc", token: "main-secret-token" } });
   const invite = await prisma.invites.create({
-    data: { service_id: service.id, code: "123456", max_uses: maxUses, expires_at: new Date(Date.now() + 60_000) },
+    data: { service_id: service.id, code: hashToken("123456"), max_uses: maxUses, expires_at: new Date(Date.now() + 60_000) },
   });
   return { service, invite };
 }
@@ -53,6 +54,7 @@ describe("C1: service invitation code", () => {
     expect(res.status).toBe(201);
     const { invitationCode } = await res.json();
     expect(Buffer.from(invitationCode, "base64url")).toHaveLength(16);
-    expect(await prisma.invites.findFirst()).toMatchObject({ max_uses: 1 });
+    // C6: the database keeps only the hash of the code handed out.
+    expect(await prisma.invites.findFirst()).toMatchObject({ max_uses: 1, code: hashToken(invitationCode) });
   });
 });

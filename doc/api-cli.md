@@ -110,7 +110,7 @@ This is the hash the web UI computes (`lib/file-hash.ts`). Dedupe only matches i
 
 → `201 { "id" }` · link: `<host>/secret/<id>`
 
-The secret is stored in plain text on the server; it is not encrypted in the browser.
+The server encrypts the secret before storing it (AES-256-GCM, `ENCRYPTION_KEY`); it is not encrypted in the browser.
 
 ## Errors
 

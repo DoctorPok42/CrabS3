@@ -1,6 +1,7 @@
 import { generateTwoFactorSecret } from "@/lib/2fa";
 import { getSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { encrypt } from "@/lib/crypto";
 
 // Stores a pending secret for the session's own account; 2fa/verify turns it on once a first code is valid.
 export async function POST() {
@@ -20,7 +21,7 @@ export async function POST() {
 
     await prisma.users.update({
       where: { id: session.user.id },
-      data: { twoFactorSecret: secret },
+      data: { twoFactorSecret: encrypt(secret) },
     });
 
     return new Response(JSON.stringify({ message: '2FA secret generated, confirm it with a code', secret, uri }), { status: 200 });

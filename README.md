@@ -88,6 +88,14 @@ docker stop crabs3-test-db
 ```
 </details>
 
+### Upgrading
+
+Back up the database before applying new migrations: some cannot be undone (the one that replaces tokens with their hash, for example). To go back to an older version, restore this dump along with the older image.
+
+```bash
+docker compose exec -T db pg_dump -U user crabs3 > crabs3-backup.sql
+```
+
 ## Configuration
 
 Everything is environment variables — put them in `.env`, or manage them in Doppler (a `doppler.yaml` is included and picked up automatically).
@@ -110,6 +118,8 @@ Everything is environment variables — put them in `.env`, or manage them in Do
 | `DATABASE_URL` | `postgresql://user:password@db:5432/crabs3` |
 | `BASE_URL` | `https://files.example.com` — used in share links and emails |
 | `JWT_SECRET` | a long random string |
+| `ENCRYPTION_KEY` | `openssl rand -hex 32` — encrypts 2FA keys and secrets in the database. Keep it out of database backups; losing it makes them unreadable |
+| `TRUSTED_PROXY_COUNT` | `1` (default) — reverse proxies in front of CrabS3 that append to `X-Forwarded-For`; the client IP used for rate limiting is read that many entries from the right |
 | `COOKIE_SECURE` | `true`/`false` — defaults to `NODE_ENV === "production"` if unset. Set `false` when serving plain HTTP with no reverse proxy in front, or browsers silently drop the session cookie after login |
 | `LOG_MIN_LEVEL` | `DEBUG` · `INFO` · `WARN` · `ERROR` |
 

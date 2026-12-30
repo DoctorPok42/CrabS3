@@ -2,11 +2,18 @@ import prisma from "@/lib/prisma";
 import { verifyPassword, createSession } from "@/lib/auth";
 import { log } from "@/services/log.service";
 import { LogAction, LogLevel } from "@/types/log.types";
-import { getIp } from "@/lib/ip";
+import { clientIp, getIp } from "@/lib/ip";
 import { verifyTwoFactorToken } from "@/lib/2fa";
+import { countAttempt } from "@/lib/rate-limit";
+
+// Compared against when the e-mail is unknown, so the response takes as long as for a real account.
+const DUMMY_HASH = "$2b$12$HYUgwDF52/kR2u3YcULzkeiNRn5d9XgM16uIJ6OY8WjmTEgo.0/q6";
 
 export async function POST(request: Request) {
-  const { email, password, twoFactorToken } = await request.json();
+  const { email, password, twoFactorToken } = await request.json().catch(() => ({}));
+  if (typeof email !== "string" || typeof password !== "string") {
+    return Response.json({ error: "Invalid credentials" }, { status: 400 });
+  }
 
   await log({
     level: LogLevel.DEBUG,
@@ -14,6 +21,13 @@ export async function POST(request: Request) {
     message: "Login attempt",
     meta: { email, ip: getIp(request) }
   });
+
+  const attempt = await countAttempt(
+    `login-ip:${clientIp(request)}`,
+    // Looser per account, so failures sent from elsewhere cannot lock its owner out.
+    { key: `login:${email.trim().toLowerCase()}`, max: 100, windowSeconds: 60 },
+  );
+  if (attempt.blocked) return attempt.blocked;
 
   const user = await prisma.users.findUnique({
     where: { email },
@@ -26,6 +40,7 @@ export async function POST(request: Request) {
     }
   });
   if (!user) {
+    await verifyPassword(password, DUMMY_HASH);
     return Response.json({ error: "Invalid credentials" }, { status: 401 });
   }
 
@@ -43,6 +58,7 @@ export async function POST(request: Request) {
   }
 
   if (user.twoFactorEnabled && !twoFactorToken) {
+    await attempt.succeeded(); // The password was right: only the code is left to check.
     return Response.json({ error: "2FA required", code: "2FA" }, { status: 403 });
   }
 
@@ -55,6 +71,9 @@ export async function POST(request: Request) {
     if (!secret?.twoFactorSecret) {
       return Response.json({ error: "2FA secret not found" }, { status: 500 });
     }
+    // 10 codes a minute would still find one of a million within weeks: cap them per day too.
+    const codeAttempt = await countAttempt({ key: `2fa-day:${user.id}`, max: 50, windowSeconds: 86_400 });
+    if (codeAttempt.blocked) return codeAttempt.blocked;
 
     const verify = await verifyTwoFactorToken(twoFactorToken, secret?.twoFactorSecret || "");
     if (!verify) {
@@ -67,8 +86,10 @@ export async function POST(request: Request) {
       });
       return Response.json({ error: "Invalid 2FA token" }, { status: 401 });
     }
+    await codeAttempt.succeeded();
   }
 
+  await attempt.succeeded();
   await createSession(user.id, user.email, user.isAdmin);
 
   await log({

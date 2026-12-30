@@ -1,6 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { getIp } from "@/lib/ip";
 import prisma from "@/lib/prisma";
+import { hashToken } from "@/lib/crypto";
 import { log } from "@/services/log.service";
 import { LogAction, LogLevel } from "@/types/log.types";
 
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
         scopes,
         expires_at: expirationDate,
         created_at: new Date(),
-        token: tokenValue,
+        token: hashToken(tokenValue),
         user_id: session.user.id,
       },
     })
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
       })
     })()
 
-    return new Response(JSON.stringify({ accessToken: newAccessToken }), { status: 201 })
+    return new Response(JSON.stringify({ accessToken: { ...newAccessToken, token: tokenValue } }), { status: 201 })
   } catch (error) {
     console.error("Error in POST /api/accessToken:", error)
     return new Response(JSON.stringify({ error: "Internal Server Error" }), { status: 500 })

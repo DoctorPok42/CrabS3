@@ -3,6 +3,7 @@ import bcrypt from "bcrypt";
 import { generate, generateSecret } from "otplib";
 import prisma from "@/lib/prisma";
 import { verifyTwoFactorToken } from "@/lib/2fa";
+import { decrypt } from "@/lib/crypto";
 import { jsonRequest, resetDb, sessionFor } from "./helpers";
 
 const getSession = vi.fn();
@@ -67,7 +68,7 @@ describe("C3: two-factor authentication", () => {
     const user = await userWithPassword("u@test");
     const secret = await enable(user.id);
     expect((await createRoute.POST()).status).toBe(409);
-    expect((await twoFa(user.id)).twoFactorSecret).toBe(secret);
+    expect(decrypt((await twoFa(user.id)).twoFactorSecret!)).toBe(secret);
   });
 
   it("disable is POST-only and needs the password or a current code", async () => {
@@ -85,7 +86,7 @@ describe("C3: two-factor authentication", () => {
     expect(await twoFa(user.id)).toEqual({ twoFactorEnabled: false, twoFactorSecret: null });
 
     await enable(user.id);
-    const fresh = (await twoFa(user.id)).twoFactorSecret!;
+    const fresh = decrypt((await twoFa(user.id)).twoFactorSecret!);
     expect((await disable({ token: await generate({ secret: fresh }) })).status).toBe(200);
     expect(secret).not.toBe(fresh);
   });
