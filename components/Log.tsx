@@ -38,7 +38,7 @@ const Log = ({ level, action, message, meta, userId, createdAt }: LogProps) => {
 
           <div className="flex gap-4 items-center">
             <h3 className="font-semibold">{action}</h3>
-            <p className="text-sm text-zinc-500 dark:text-zinc-300">{message}</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-300 wrap-anywhere">{message}</p>
           </div>
         </div>
         <div className="w-34 text-right" onMouseEnter={() => setIsHovered(true)} onMouseLeave={() => setIsHovered(false)}>
@@ -58,7 +58,7 @@ const Log = ({ level, action, message, meta, userId, createdAt }: LogProps) => {
 
       {isExpanded && (
         <div className="bg-white dark:bg-zinc-800 p-4 m-4 mt-2 rounded-lg cursor-auto border border-zinc-300 dark:border-zinc-700">
-          <pre className="text-sm text-zinc-700 dark:text-zinc-300 overflow-x-auto font-jetbrains-mono">
+          <pre className="text-sm text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap wrap-anywhere font-jetbrains-mono">
             {JSON.stringify({ userId, meta: JSON.parse(meta as unknown as string) ?? {} }, null, 2)}
           </pre>
         </div>

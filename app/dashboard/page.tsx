@@ -148,6 +148,7 @@ const DashboardPage = () => {
       const response = await fetch(`/api/fingerprint/${id}?type=${type}`)
       if (!response.ok) {
         setToast({ message: 'Error fetching fingerprint report', level: 'error' })
+        return null
       }
       const blob = await response.blob()
       const url = window.URL.createObjectURL(blob)
