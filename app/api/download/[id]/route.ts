@@ -5,6 +5,7 @@ import { LogAction, LogLevel } from "@/types/log.types";
 import bcrypt from "bcrypt";
 import { countAttempt, linkLimits } from "@/lib/rate-limit";
 import { deleteStorageObjectIfUnreferenced } from "@/lib/storage-key";
+import { isDownloadLimitReached, isExpired } from "@/lib/files";
 
 export async function POST(
   request: Request,
@@ -38,13 +39,12 @@ export async function POST(
           return Response.json({ error: "File not found" }, { status: 404 });
         }
 
-        if (file.expires_at! < new Date()) {
-          await deleteStorageObjectIfUnreferenced({ id: fileId, folder_id: file.folder_id, storage_key: file.storage_key }).catch(console.error);
-
+        // Expired files are refused here, not deleted: the expiry cron applies EXPIRED_FILE_POLICY.
+        if (isExpired(file)) {
           await log({
             level: LogLevel.INFO,
             action: LogAction.FILE_EXPIRED,
-            message: `File ${file.filename} has expired and was deleted`,
+            message: `Download refused — file ${file.filename} has expired`,
             meta: { folderId, fileId, ip: getIp(request) },
           })
 
@@ -71,7 +71,7 @@ export async function POST(
           );
         }
 
-        if (file.max_downloads !== null && file.download_count! >= file.max_downloads) {
+        if (isDownloadLimitReached(file)) {
           await deleteStorageObjectIfUnreferenced({ id: fileId, folder_id: file.folder_id, storage_key: file.storage_key }).catch(console.error);
           return Response.json({ error: "Download limit exceeded" }, { status: 410 });
         }
@@ -118,12 +118,11 @@ export async function POST(
         }
 
         for (const file of files) {
-          if (file.expires_at! < new Date()) {
-            await deleteStorageObjectIfUnreferenced(file).catch(console.error);
+          if (isExpired(file)) {
             return Response.json({ error: "One or more files have expired" }, { status: 410 });
           }
 
-          if (file.max_downloads !== null && file.download_count! >= file.max_downloads) {
+          if (isDownloadLimitReached(file)) {
             await deleteStorageObjectIfUnreferenced(file).catch(console.error);
             return Response.json({ error: "Download limit exceeded for one or more files" }, { status: 410 });
           }

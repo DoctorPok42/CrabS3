@@ -230,7 +230,7 @@ POST   /api/dashboard/coldtohot         restore a folder from cold to hot storag
 PATCH  /api/dashboard/me
 GET    /api/communication               webhook settings
 POST   /api/communication
-GET    /api/fingerprint/:id             download history for a file or folder (?type=file|folder)
+GET    /api/fingerprint/:id             download history for a file or folder you own (?type=file|folder), 404 otherwise
 GET    /api/settings                    read specific instance settings (?keys=a,b)
 ```
 

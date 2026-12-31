@@ -14,6 +14,7 @@ import { deleteStorageObjectIfUnreferenced, resolveStorageKey, type StorageKeyed
 import { Settings } from "@/services/settings.service";
 import { checkMaintenance } from "@/lib/upload-policy";
 import { getSession } from "@/lib/auth";
+import { isDownloadLimitReached, isExpired } from "@/lib/files";
 
 const getFileData = async (file: StorageKeyed) => {
   const key = resolveStorageKey(file);
@@ -75,6 +76,8 @@ export async function GET(
             email_sender: true,
             email_recipient: true,
             max_downloads: true,
+            download_count: true,
+            expires_at: true,
             user_id: true,
             infected: true,
             scanned_at: true,
@@ -84,6 +87,14 @@ export async function GET(
 
         if (folderFiles.length === 0) {
           return Response.json({ error: "No files found" }, { status: 404 });
+        }
+
+        // Same all-or-nothing rule as the validation route: one gone file refuses the archive.
+        if (folderFiles.some(isExpired)) {
+          return Response.json({ error: "One or more files have expired" }, { status: 410 });
+        }
+        if (folderFiles.some(isDownloadLimitReached)) {
+          return Response.json({ error: "Download limit exceeded for one or more files" }, { status: 410 });
         }
 
         const attempt = password && folderFiles.some(f => f.password_hash) ? await countAttempt(...linkLimits(`folder:${folderId}`, request)) : null;
@@ -286,6 +297,8 @@ export async function GET(
           email_sender: true,
           email_recipient: true,
           max_downloads: true,
+          download_count: true,
+          expires_at: true,
           user_id: true,
           infected: true,
           scanned_at: true,
@@ -299,6 +312,13 @@ export async function GET(
 
       if (file.folder_id !== folderId) {
         return Response.json({ error: "File not found" }, { status: 404 });
+      }
+
+      if (isExpired(file)) {
+        return Response.json({ error: "File has expired" }, { status: 410 });
+      }
+      if (isDownloadLimitReached(file)) {
+        return Response.json({ error: "Download limit exceeded" }, { status: 410 });
       }
 
       if (file.password_hash) {

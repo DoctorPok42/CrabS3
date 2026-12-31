@@ -121,7 +121,7 @@ const sections: { id: string; title: string; intro: React.ReactNode; endpoints: 
       { method: "PATCH", path: "/api/dashboard/me", desc: "Update profile and preferences" },
       { method: "GET", path: "/api/communication", desc: "Read notification and webhook settings" },
       { method: "POST", path: "/api/communication", desc: "Update notification and webhook settings" },
-      { method: "GET", path: "/api/fingerprint/:id?type=file|folder", desc: "Download history for a file or folder — IP, user agent, timestamp" },
+      { method: "GET", path: "/api/fingerprint/:id?type=file|folder", desc: "Download history for a file or folder you own — IP, user agent, timestamp" },
       { method: "GET", path: "/api/settings?keys=a,b", desc: "Read specific instance settings by key (comma-separated)" },
     ],
   },

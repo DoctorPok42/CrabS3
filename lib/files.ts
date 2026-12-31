@@ -18,6 +18,13 @@ export type PublicFile = {
   };
 };
 
+// A null expires_at means "never expires" (upload_default_expiry_days = 0).
+export const isExpired = (file: { expires_at: Date | null }) =>
+  file.expires_at !== null && file.expires_at < new Date();
+
+export const isDownloadLimitReached = (file: { max_downloads: number | null; download_count: number | null }) =>
+  file.max_downloads !== null && (file.download_count ?? 0) >= file.max_downloads;
+
 export type FolderInfo = { exists: boolean; files: PublicFile[] };
 
 export async function getPublicFolder(folderId: string): Promise<FolderInfo> {
@@ -45,11 +52,7 @@ export async function getPublicFolder(folderId: string): Promise<FolderInfo> {
   });
 
   const validFiles: PublicFile[] = files
-    .filter(
-      (file) =>
-        file.expires_at! > new Date() &&
-        (file.max_downloads === null || file.download_count! < file.max_downloads)
-    )
+    .filter((file) => !isExpired(file) && !isDownloadLimitReached(file))
     .map((file) => ({
       id: file.id,
       hasPassword: !!file.password_hash,
