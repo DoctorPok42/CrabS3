@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { getPublicBaseUrl } from "@/lib/public-url";
+import prisma from "@/lib/prisma";
 import { Settings } from "@/services/settings.service";
 
 async function notificationsAllowed(event: "upload" | "download" | "recipient"): Promise<boolean> {
@@ -45,18 +46,38 @@ transporter.verify().then(() => {
   console.error("SMTP connection failed:", err.message);
 });
 
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Folder name only when the user gave one (web uploads store "", the services API falls back to the id).
+async function describeFolder(folderId: string) {
+  try {
+    const [folder, count] = await Promise.all([
+      prisma.folders.findUnique({ where: { id: folderId }, select: { name: true } }),
+      prisma.files.count({ where: { folder_id: folderId } }),
+    ]);
+    const name = folder?.name?.trim();
+    return { plural: count > 1, name: name && name !== folderId ? name : "" };
+  } catch {
+    return { plural: false, name: "" };
+  }
+}
+
+const folderBlock = (name: string) =>
+  name ? `<p style="margin: 0 0 12px 0; font-size: 14px; color: #1f2937;"><strong>Folder:</strong> ${escapeHtml(name)}</p>` : "";
+
 export async function sendNotificationEmail(to: string, fileId: string) {
   if (!(await notificationsAllowed("upload"))) return;
 
   const from = process.env.SMTP_FROM || "<EMAIL>";
   const downloadLink = `${getPublicBaseUrl()}/file/${fileId}`;
+  const { plural, name } = await describeFolder(fileId);
 
   try {
     await transporter.sendMail({
       from,
       to,
-      subject: "Your file has been uploaded",
-      text: `Your file has been successfully uploaded. You can download it using the following link: ${downloadLink}`,
+      subject: plural ? "Your files have been uploaded" : "Your file has been uploaded",
+      text: `${name ? `Folder: ${name}\n` : ""}${plural ? "Your files have" : "Your file has"} been successfully uploaded. You can download it using the following link: ${downloadLink}`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -71,21 +92,22 @@ export async function sendNotificationEmail(to: string, fileId: string) {
               <div style="background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%); padding: 40px 20px; text-align: center; color: white;">
                 <div style="font-size: 48px; margin-bottom: 12px;">🦀</div>
                 <h1 style="margin: 0; font-size: 28px; font-weight: 700;">Upload Successful!</h1>
-                <p style="margin: 8px 0 0 0; font-size: 16px; opacity: 0.9;">Your file is ready to share</p>
+                <p style="margin: 8px 0 0 0; font-size: 16px; opacity: 0.9;">${plural ? "Your files are ready to share" : "Your file is ready to share"}</p>
               </div>
 
               <!-- Content -->
               <div style="padding: 40px 30px;">
                 <div style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(129, 140, 248, 0.1) 100%); border-left: 4px solid #3b82f6; border-radius: 12px; padding: 20px; margin-bottom: 30px;">
+                  ${folderBlock(name)}
                   <p style="margin: 0; color: #1f2937; font-size: 15px; line-height: 1.6;">
-                    Great! Your file has been successfully uploaded to CrabS3. Your download link is ready and waiting for you.
+                    Great! ${plural ? "Your files have" : "Your file has"} been successfully uploaded to CrabS3. Your download link is ready and waiting for you.
                   </p>
                 </div>
 
                 <!-- CTA Button -->
                 <div style="margin-bottom: 30px; text-align: center;">
                   <a href="${downloadLink}" style="display: inline-block; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; padding: 14px 32px; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 16px; transition: transform 0.2s; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);">
-                    Download Your File
+                    ${plural ? "Download Your Files" : "Download Your File"}
                   </a>
                 </div>
 
@@ -129,13 +151,14 @@ export async function sendDownloadNotificationEmail(to: string, fileId: string) 
 
   const from = process.env.SMTP_FROM || "<EMAIL>";
   const downloadLink = `${getPublicBaseUrl()}/file/${fileId}`;
+  const { plural, name } = await describeFolder(fileId);
 
   try {
     await transporter.sendMail({
       from,
       to,
-      subject: "Your file has been downloaded",
-      text: `Your file has been downloaded. You can view it using the following link: ${downloadLink}`,
+      subject: plural ? "Your files have been downloaded" : "Your file has been downloaded",
+      text: `${name ? `Folder: ${name}\n` : ""}${plural ? "Your files have" : "Your file has"} been downloaded. You can view it using the following link: ${downloadLink}`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -150,21 +173,22 @@ export async function sendDownloadNotificationEmail(to: string, fileId: string) 
               <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 40px 20px; text-align: center; color: white;">
                 <div style="font-size: 48px; margin-bottom: 12px;">📥</div>
                 <h1 style="margin: 0; font-size: 28px; font-weight: 700;">Download Complete!</h1>
-                <p style="margin: 8px 0 0 0; font-size: 16px; opacity: 0.9;">Someone accessed your file</p>
+                <p style="margin: 8px 0 0 0; font-size: 16px; opacity: 0.9;">${plural ? "Someone accessed your files" : "Someone accessed your file"}</p>
               </div>
 
               <!-- Content -->
               <div style="padding: 40px 30px;">
                 <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%); border-left: 4px solid #10b981; border-radius: 12px; padding: 20px; margin-bottom: 30px;">
+                  ${folderBlock(name)}
                   <p style="margin: 0; color: #1f2937; font-size: 15px; line-height: 1.6;">
-                    Someone has successfully downloaded your file from CrabS3. Your notification preference has been honored.
+                    Someone has successfully downloaded your ${plural ? "files" : "file"} from CrabS3. Your notification preference has been honored.
                   </p>
                 </div>
 
                 <!-- CTA Button -->
                 <div style="margin-bottom: 30px; text-align: center;">
                   <a href="${downloadLink}" style="display: inline-block; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 14px 32px; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 16px; transition: transform 0.2s; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
-                    View File Details
+                    ${plural ? "View Files Details" : "View File Details"}
                   </a>
                 </div>
 
